@@ -15,7 +15,7 @@ use pelty_payments::*;
 use rsa::pkcs1v15::{Signature, VerifyingKey};
 use rsa::pkcs8::DecodePublicKey;
 use rsa::signature::Verifier;
-use rsa::RsaPublicKey;
+use rsa::PublicKey;
 use sha2::Sha256;
 #[allow(unused_imports)]
 use {
@@ -94,7 +94,7 @@ impl PaypalGateway {
         live: bool,
         transport: Arc<dyn HttpTransport>,
     ) -> Result<Self, GatewayError> {
-        let pk = RsaPublicKey::from_public_key_pem(public_key_pem.trim())
+        let pk = PublicKey::from_public_key_pem(public_key_pem.trim())
             .map_err(|_| GatewayError::Config("invalid webhook_public_key".into()))?;
         Ok(PaypalGateway {
             client_id: client_id.into(),
