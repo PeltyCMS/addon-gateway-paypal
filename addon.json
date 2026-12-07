@@ -26,5 +26,6 @@
       "webhook_public_key"
     ]
   },
-  "settings": []
+  "settings": [],
+  "maturity": "mock"
 }
