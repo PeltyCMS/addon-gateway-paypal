@@ -1,14 +1,17 @@
 //! PayPal gateway (Orders v2 + webhooks).
 //!
-//! Verified here (unit tests, offline test vectors only): webhook signature
+//! Verified here (unit tests, offline / mock HTTP only): webhook signature
 //! verification (SHA256withRSA over
 //! `"{transmission_id}|{transmission_time}|{webhook_id}|{crc32(body)}"`),
-//! timestamp tolerance, event parsing, and Orders/OAuth request building.
-//! NOT verified against PayPal (sandbox or live): no HTTP transport ships,
-//! so `create_payment` returns a Provider error unless one is injected.
+//! timestamp tolerance, event parsing, Orders/OAuth request building,
+//! `complete_payment` (capture / already-captured order read), and `refund`
+//! (capture refund by order or `CAP-…` id).
+//!
+//! NOT verified against PayPal sandbox or live. A real `HttpTransport` must be
+//! injected; without one, create/capture/refund return provider errors.
 //! The signing public key is pinned by the operator (`webhook_public_key`,
 //! SPKI PEM extracted from PayPal's signing cert); we never fetch
-//! `paypal-cert-url`. Capture after approval and refunds are not implemented.
+//! `paypal-cert-url`.
 use base64::Engine;
 use pelty_payments::http::{api_base, send_json};
 use pelty_payments::*;
@@ -592,7 +595,11 @@ mod flow_tests {
             sent.iter().all(|r| r.url.starts_with(SANDBOX_BASE)),
             "never live"
         );
-        assert_eq!(sent[0].header("authorization"), Some("Basic Y2lkOmNzZWM="));
+        let want = format!(
+            "Basic {}",
+            base64::Engine::encode(&base64::engine::general_purpose::STANDARD, b"cid:csec")
+        );
+        assert_eq!(sent[0].header("authorization"), Some(want.as_str()));
         assert!(sent[3].url.ends_with("/v2/checkout/orders/ORDER-9/capture"));
         let last = sent.last().unwrap();
         assert!(last.url.ends_with("/v2/payments/captures/CAP-7/refund"));
